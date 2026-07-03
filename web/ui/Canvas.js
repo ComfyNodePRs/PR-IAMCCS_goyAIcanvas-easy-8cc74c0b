@@ -1,10 +1,10 @@
 import UIHelpers from "../utils/UIHelpers.js";
 import { debugTrace } from "../utils/DebugTrace.js";
 import Constants from "../utils/Constants.js";
-import EasyCanvasKernel from "./EasyCanvasKernel.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02";
-import TransformMath from "../engine/EasyTransformMath.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02";
-import EasyCanvasDocument from "./EasyCanvasDocument.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02";
-import EasyCropController from "./EasyCropController.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02";
+import EasyCanvasKernel from "./EasyCanvasKernel.js?v=20260703_EASY_KREA2_SETTINGS_FIX01";
+import TransformMath from "../engine/EasyTransformMath.js?v=20260703_EASY_KREA2_SETTINGS_FIX01";
+import EasyCanvasDocument from "./EasyCanvasDocument.js?v=20260703_EASY_KREA2_SETTINGS_FIX01";
+import EasyCropController from "./EasyCropController.js?v=20260703_EASY_KREA2_SETTINGS_FIX01";
 
 export default class CanvasView {
     constructor(hostElement, eventBus, layerManager, maskManager) {

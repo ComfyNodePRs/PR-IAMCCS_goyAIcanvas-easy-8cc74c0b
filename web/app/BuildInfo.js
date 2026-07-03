@@ -1,7 +1,7 @@
 export const GOYA_BUILD_INFO = Object.freeze({
-    id: 'GOYA-EASY-IMMEDIATE-EDIT-RESULT-20260630-02',
-    label: 'Easy immediate edit result 02',
-    date: '2026-06-30',
+    id: 'GOYA-EASY-KREA2-SETTINGS-FIX-20260703-01',
+    label: 'Easy Krea 2 settings fix 01',
+    date: '2026-07-03',
     entrypoint: 'web/index.js -> web/IAMCCS_EasyFullNodeUI.js',
 });
 

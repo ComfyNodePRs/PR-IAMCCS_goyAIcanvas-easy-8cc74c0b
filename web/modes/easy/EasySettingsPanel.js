@@ -1,5 +1,5 @@
 import { loadEasySettings, saveEasySettings } from '../../utils/EasyApi.js';
-import { dedupeModelNames, getCompatibleSeedVR2Models, isCompatibleT2IModel, normalizeModelName } from '../../utils/ModelDiscovery.js?v=20260626_EASY_FINAL_POLISH01';
+import { dedupeModelNames, getCompatibleSeedVR2Models, isCompatibleT2IModel, normalizeModelName } from '../../utils/ModelDiscovery.js?v=20260703_EASY_KREA2_SETTINGS_FIX01';
 
 const EMPTY_SETTINGS = {
     zModel: '',
@@ -8,6 +8,9 @@ const EMPTY_SETTINGS = {
     fl2Model: '',
     fl2Clip: '',
     fl2Vae: '',
+    krea2Model: '',
+    krea2Clip: '',
+    krea2Vae: '',
     seedvr2DitModel: '',
     seedvr2VaeModel: '',
     seedMode: 'randomize',
@@ -25,12 +28,19 @@ function escapeHtml(value) {
 
 function buildOptions(items, selected, fallbackLabel = 'No models found') {
     const list = dedupeModelNames(items || []);
-    const autoSelected = !normalizeModelName(selected);
+    const selectedName = normalizeModelName(selected);
+    const autoSelected = !selectedName;
     const autoOption = `<option value="" ${autoSelected ? 'selected' : ''}>Auto compatible</option>`;
     if (!list.length) {
+        if (selectedName) {
+            return autoOption + `<option value="${escapeHtml(selectedName)}" selected>${escapeHtml(selectedName)} (saved)</option>`;
+        }
         return `<option value="">${escapeHtml(fallbackLabel)}</option>`;
     }
-    return autoOption + list.map((name) => {
+    const visibleList = selectedName && !list.includes(selectedName)
+        ? [selectedName, ...list]
+        : list;
+    return autoOption + visibleList.map((name) => {
         const isSelected = normalizeModelName(name) === normalizeModelName(selected);
         return `<option value="${escapeHtml(name)}" ${isSelected ? 'selected' : ''}>${escapeHtml(name)}</option>`;
     }).join('');
@@ -47,6 +57,7 @@ export default class EasySettingsPanel {
         this.catalog = {
             zModels: [],
             fl2Models: [],
+            krea2Models: [],
             clips: [],
             vaes: [],
             seedvr2Models: [],
@@ -96,12 +107,14 @@ export default class EasySettingsPanel {
         const models = payload.models || {};
         const generationPool = dedupeModelNames([
             ...(models.unet || []),
+            ...(models.unet_gguf || []),
             ...(models.diffusion_models || []),
             ...(models.checkpoints || []),
         ]);
         this.catalog = {
             zModels: generationPool.filter((name) => isCompatibleT2IModel(name, 'z')),
             fl2Models: generationPool.filter((name) => isCompatibleT2IModel(name, 'fl2')),
+            krea2Models: generationPool.filter((name) => isCompatibleT2IModel(name, 'krea2')),
             clips: dedupeModelNames(models.clip || []),
             vaes: dedupeModelNames(models.vae || []),
             seedvr2Models: getCompatibleSeedVR2Models(models, generationPool),
@@ -115,10 +128,13 @@ export default class EasySettingsPanel {
         };
         this.settings.zModel = this._keepInstalled(this.settings.zModel, this.catalog.zModels);
         this.settings.fl2Model = this._keepInstalled(this.settings.fl2Model, this.catalog.fl2Models);
+        this.settings.krea2Model = this._keepInstalled(this.settings.krea2Model, this.catalog.krea2Models);
         this.settings.zClip = this._keepInstalled(this.settings.zClip, this.catalog.clips);
         this.settings.fl2Clip = this._keepInstalled(this.settings.fl2Clip, this.catalog.clips);
+        this.settings.krea2Clip = this._keepInstalled(this.settings.krea2Clip, this.catalog.clips);
         this.settings.zVae = this._keepInstalled(this.settings.zVae, this.catalog.vaes);
         this.settings.fl2Vae = this._keepInstalled(this.settings.fl2Vae, this.catalog.vaes);
+        this.settings.krea2Vae = this._keepInstalled(this.settings.krea2Vae, this.catalog.vaes);
         this.settings.seedvr2DitModel = this._keepInstalled(this.settings.seedvr2DitModel, this.catalog.seedvr2Models);
         this.settings.seedvr2VaeModel = this._keepInstalled(this.settings.seedvr2VaeModel, this.catalog.seedvr2Vaes);
         this.settings.seedMode = String(this.settings.seedMode || 'randomize') === 'locked' ? 'locked' : 'randomize';
@@ -193,6 +209,9 @@ export default class EasySettingsPanel {
                     ${this._field('Flux.2 Model', 'fl2Model', this.catalog.fl2Models)}
                     ${this._field('Flux.2 CLIP', 'fl2Clip', this.catalog.clips)}
                     ${this._field('Flux.2 VAE', 'fl2Vae', this.catalog.vaes)}
+                    ${this._field('Krea 2 Model', 'krea2Model', this.catalog.krea2Models)}
+                    ${this._field('Krea 2 CLIP', 'krea2Clip', this.catalog.clips)}
+                    ${this._field('Krea 2 VAE', 'krea2Vae', this.catalog.vaes)}
                     ${this._field('SeedVR2 DiT Model', 'seedvr2DitModel', this.catalog.seedvr2Models)}
                     ${this._field('SeedVR2 VAE', 'seedvr2VaeModel', this.catalog.seedvr2Vaes)}
                     ${this._seedControls()}

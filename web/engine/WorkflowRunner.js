@@ -1002,15 +1002,39 @@ export default class WorkflowRunner {
         return name && url ? { name, url, images: [{ filename: name, subfolder: EASY_OUTPUT_PREFIX, type: "output" }] } : null;
     }
 
-    _emitEasyFinalResult({ url, name, images = [], promptId = "", mode = "easy" } = {}) {
+    _emitEasyFinalResult({ url, name, images = [], promptId = "", mode = "easy", data = {} } = {}) {
         if (!url) return false;
         this.eventBus.emit("workflow:phase", { index: 4, count: 4, phase: "Result saved", phaseProgress: 100 });
         this.eventBus.emit("workflow:progress", { percent: 100 });
         this.eventBus.emit("workflow:image", { name, url, images, promptId, mode });
-        this.eventBus.emit("workflow:final", { name, url, images, data: { prompt_id: promptId, mode } });
+        this.eventBus.emit("workflow:final", { name, url, images, data: { ...data, prompt_id: promptId, mode } });
         this.eventBus.emit("workflow:finished", { promptId, mode });
         this.eventBus.emit("workflow:complete", { promptId, mode });
         return true;
+    }
+
+    _selectKrea2HistoryResult(images = []) {
+        const list = Array.isArray(images) ? images : [];
+        const byName = (needle) => list.find((img) => String(img?.filename || img?.name || "").toLowerCase().includes(needle));
+        const pass1 = byName("krea2_pass1");
+        const pass2 = byName("krea2_pass2");
+        const finalImage = pass2 || pass1 || list[list.length - 1] || null;
+        if (!finalImage) return null;
+        const result = {
+            name: this._easyImageNameFromHistoryImage(finalImage),
+            url: this._easyViewUrlFromHistoryImage(finalImage),
+            data: {
+                krea2Pass1Name: pass1 ? this._easyImageNameFromHistoryImage(pass1) : "",
+                krea2Pass1Url: pass1 ? this._easyViewUrlFromHistoryImage(pass1) : "",
+                krea2Pass2Name: pass2 ? this._easyImageNameFromHistoryImage(pass2) : "",
+                krea2Pass2Url: pass2 ? this._easyViewUrlFromHistoryImage(pass2) : "",
+            },
+        };
+        if (result.data.krea2Pass1Url && result.data.krea2Pass2Url) {
+            result.data.compareBaselineUrl = result.data.krea2Pass1Url;
+            result.data.compareTargetUrl = result.data.krea2Pass2Url;
+        }
+        return result.url ? result : null;
     }
 
     _emitEasyHistoryProgress(historyEntry, fallbackPct = null) {
@@ -1064,11 +1088,12 @@ export default class WorkflowRunner {
                         this._emitEasyHistoryProgress(entry);
                         const images = this._extractEasyHistoryImages(entry);
                         if (images.length) {
-                            const first = images[0];
-                            const url = this._easyViewUrlFromHistoryImage(first);
-                            const name = this._easyImageNameFromHistoryImage(first);
+                            const krea2Result = mode === "krea2" ? this._selectKrea2HistoryResult(images) : null;
+                            const first = krea2Result ? null : images[0];
+                            const url = krea2Result?.url || this._easyViewUrlFromHistoryImage(first);
+                            const name = krea2Result?.name || this._easyImageNameFromHistoryImage(first);
                             if (this._easyResultPollIsCurrent(serial)) {
-                                this._emitEasyFinalResult({ url, name, images, promptId: id, mode });
+                                this._emitEasyFinalResult({ url, name, images, promptId: id, mode, data: krea2Result?.data || {} });
                             }
                             return images;
                         }
@@ -1799,6 +1824,220 @@ export default class WorkflowRunner {
         this.eventBus.emit("workflow:queued", payload);
         this.eventBus.emit("workflow:phase", { index: 2, count: 4, phase: "Prompt queued", phaseProgress: 50 });
         return payload;
+    }
+
+    _buildEasyKrea2Prompt(params = {}) {
+        const promptText = String(params.prompt || this._getGlobalPromptText?.() || "").trim();
+        const negativeText = String(params.negativePrompt || this._getGlobalNegativePromptText?.() || "");
+        const model = String(params.generationModel || params.modelChoice || this.unetModel || "").trim();
+        const vae = String(params.vaeModel || this.vaeModel || "").trim();
+        const clip = String(params.clipModel || this.clip1Model || "").trim();
+        const clipType = String(params.clipType || this.clipType || "krea2").trim() || "krea2";
+        const sampler = String(params.sampler || "er_sde").trim();
+        const scheduler = String(params.scheduler || "simple").trim();
+        const steps = Math.max(1, Math.round(Number(params.steps || this.steps || 8) || 8));
+        const cfg = Number(params.cfg || this.cfg || 1) || 1;
+        const refineEnabled = !!(params.refineEnabled || params.krea2RefineEnabled);
+        const rawSeed = Number(params.seed ?? this.seed);
+        const seed = Number.isFinite(rawSeed) && rawSeed >= 0
+            ? Math.floor(rawSeed)
+            : Math.floor(Math.random() * EASY_RANDOM_SEED_MAX);
+        const width = Math.max(64, Math.round(Number(params.width || this.easyCanvasWidth || this.canvasWidth || 1024) || 1024));
+        const height = Math.max(64, Math.round(Number(params.height || this.easyCanvasHeight || this.canvasHeight || 1024) || 1024));
+
+        if (!model) throw new Error("Easy Krea 2: choose an installed Krea 2 model in Settings.");
+        if (!vae) throw new Error("Easy Krea 2: choose an installed VAE in Settings.");
+        if (!clip) throw new Error("Easy Krea 2: choose an installed CLIP/text encoder in Settings.");
+
+        const prompt = {};
+        let nextId = 1;
+        const id = () => String(nextId++);
+
+        const idModel = id();
+        prompt[idModel] = /\.gguf$/i.test(model)
+            ? { class_type: "LoaderGGUF", inputs: { gguf_name: model } }
+            : { class_type: "UNETLoader", inputs: { unet_name: model, weight_dtype: "default" } };
+
+        let modelOut = idModel;
+        const addLora = (name, strength) => {
+            const loraName = String(name || "").trim();
+            if (!loraName) return;
+            const loraId = id();
+            prompt[loraId] = {
+                class_type: "LoraLoaderModelOnly",
+                inputs: {
+                    model: [modelOut, 0],
+                    lora_name: loraName,
+                    strength_model: Number(strength) || 1,
+                },
+            };
+            modelOut = loraId;
+        };
+        if (this.lora1Enabled && this.lora1Model) addLora(this.lora1Model, this.lora1Strength);
+        if (this.lora2Enabled && this.lora2Model) addLora(this.lora2Model, this.lora2Strength);
+
+        const idEnhancer = id();
+        prompt[idEnhancer] = {
+            class_type: "IAMCCS_Krea2-redhead",
+            inputs: {
+                model: [modelOut, 0],
+                enabled: true,
+                strength: Number(params.krea2RedheadStrength ?? 1) || 1,
+                debug: false,
+            },
+        };
+        modelOut = idEnhancer;
+
+        const idClip = id();
+        prompt[idClip] = {
+            class_type: "CLIPLoader",
+            inputs: { clip_name: clip, type: clipType, device: "default" },
+        };
+        const idVae = id();
+        prompt[idVae] = { class_type: "VAELoader", inputs: { vae_name: vae } };
+        const idLatent = id();
+        prompt[idLatent] = {
+            class_type: "EmptyLatentImage",
+            inputs: { width, height, batch_size: 1 },
+        };
+        const idPositive = id();
+        prompt[idPositive] = {
+            class_type: "CLIPTextEncode",
+            inputs: { clip: [idClip, 0], text: promptText },
+        };
+        const idNegative = id();
+        if (negativeText.trim()) {
+            prompt[idNegative] = {
+                class_type: "CLIPTextEncode",
+                inputs: { clip: [idClip, 0], text: negativeText },
+            };
+        } else {
+            prompt[idNegative] = {
+                class_type: "ConditioningZeroOut",
+                inputs: { conditioning: [idPositive, 0] },
+            };
+        }
+        const idSample1 = id();
+        prompt[idSample1] = {
+            class_type: "KSampler",
+            inputs: {
+                model: [modelOut, 0],
+                positive: [idPositive, 0],
+                negative: [idNegative, 0],
+                latent_image: [idLatent, 0],
+                seed,
+                steps,
+                cfg,
+                sampler_name: sampler,
+                scheduler,
+                denoise: 1,
+            },
+        };
+        const idDecode1 = id();
+        prompt[idDecode1] = {
+            class_type: "VAEDecode",
+            inputs: { samples: [idSample1, 0], vae: [idVae, 0] },
+        };
+        const idSave1 = id();
+        prompt[idSave1] = {
+            class_type: "SaveImage",
+            inputs: { images: [idDecode1, 0], filename_prefix: `${EASY_OUTPUT_PREFIX}/goyai_easy_krea2_pass1` },
+        };
+
+        if (refineEnabled) {
+            const idScale = id();
+            prompt[idScale] = {
+                class_type: "ImageScaleBy",
+                inputs: { image: [idDecode1, 0], upscale_method: "lanczos", scale_by: 1.5 },
+            };
+            const idEncode2 = id();
+            prompt[idEncode2] = {
+                class_type: "VAEEncode",
+                inputs: { pixels: [idScale, 0], vae: [idVae, 0] },
+            };
+            const idSample2 = id();
+            prompt[idSample2] = {
+                class_type: "KSampler",
+                inputs: {
+                    model: [modelOut, 0],
+                    positive: [idPositive, 0],
+                    negative: [idNegative, 0],
+                    latent_image: [idEncode2, 0],
+                    seed,
+                    steps: Math.max(1, Math.round(Number(params.refineSteps || 4) || 4)),
+                    cfg,
+                    sampler_name: sampler,
+                    scheduler,
+                    denoise: 0.1,
+                },
+            };
+            const idDecode2 = id();
+            prompt[idDecode2] = {
+                class_type: "VAEDecode",
+                inputs: { samples: [idSample2, 0], vae: [idVae, 0] },
+            };
+            const idSave2 = id();
+            prompt[idSave2] = {
+                class_type: "SaveImage",
+                inputs: { images: [idDecode2, 0], filename_prefix: `${EASY_OUTPUT_PREFIX}/goyai_easy_krea2_pass2` },
+            };
+        }
+
+        return {
+            prompt,
+            meta: {
+                seed,
+                steps,
+                cfg,
+                sampler,
+                scheduler,
+                width,
+                height,
+                mode: "krea2",
+                workflow: "krea2_two_pass_builtin",
+                refineEnabled,
+            },
+        };
+    }
+
+    async executeEasyKrea2Standalone(params = {}) {
+        try {
+            const { prompt, meta } = this._buildEasyKrea2Prompt(params);
+            const queued = await this._queueEasyPrompt(prompt, {
+                source: "easy",
+                easyStandalone: true,
+                directPromptQueued: true,
+                intentMode: "krea2",
+                scenarioKey: "easy-krea2",
+                directRender: false,
+                extra: {
+                    scenario_override: "easy-krea2",
+                    engine: "krea2",
+                    easy_standalone: true,
+                    direct_prompt_queued: true,
+                    ...meta,
+                },
+            });
+            this.eventBus.emit("status:message", `Easy Krea 2 queued${queued.prompt_id ? `: ${queued.prompt_id}` : ""}`);
+            if (queued.prompt_id) {
+                const pollSerial = (this._easyResultPollSerial || 0) + 1;
+                this._easyResultPollSerial = pollSerial;
+                this._awaitEasyPromptResult(queued.prompt_id, "krea2", { serial: pollSerial, queuedAt: Date.now() }).catch((error) => {
+                    if (!this._easyResultPollIsCurrent(pollSerial)) return;
+                    const message = error?.message || String(error);
+                    console.warn("[WorkflowRunner] Easy Krea 2 history polling failed", error);
+                    this.eventBus.emit("workflow:error", { error: message, source: "easy", intentMode: "krea2" });
+                    this.eventBus.emit("status:message", message);
+                });
+            }
+            return true;
+        } catch (err) {
+            const message = err?.message || String(err);
+            console.warn("[WorkflowRunner] executeEasyKrea2Standalone failed", err);
+            this.eventBus.emit("workflow:error", { error: message, source: "easy", intentMode: "krea2" });
+            this.eventBus.emit("status:message", message);
+            return false;
+        }
     }
 
     async executeEasyZImageStandalone(params = {}) {

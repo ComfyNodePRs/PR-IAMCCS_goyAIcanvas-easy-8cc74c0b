@@ -1,4 +1,4 @@
-await import("/iamccs/goyai_easy_static/index.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02");
+await import("/iamccs/goyai_easy_static/index.js?v=20260703_EASY_KREA2_SETTINGS_FIX01");
 
 try {
     window.__IAMCCS_RUNTIME_DIAGNOSTICS__ = {

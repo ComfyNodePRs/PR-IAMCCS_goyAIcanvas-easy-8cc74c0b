@@ -34,6 +34,21 @@ except Exception:
 BUILD = "IAMCCS_GoyAIcanvas_Easy_AllInOne_20260626"
 _ROUTES_REGISTERED = False
 EASY_OUTPUT_SUBFOLDER = "goya_output"
+_MODEL_LIST_CACHE: dict[str, tuple[float, list[str]]] = {}
+_MODEL_LIST_CACHE_SECONDS = 30
+_MODEL_EXTENSIONS = (".safetensors", ".ckpt", ".gguf", ".pt", ".pth", ".bin")
+
+_MODEL_CATEGORY_ALIASES: dict[str, tuple[str, ...]] = {
+    "unet": ("unet", "diffusion_models"),
+    "unet_gguf": ("unet_gguf", "unet", "diffusion_models"),
+    "diffusion_models": ("diffusion_models", "unet"),
+    "clip": ("clip", "text_encoders"),
+    "vae": ("vae",),
+    "checkpoints": ("checkpoints", "StableDiffusion", "stable-diffusion"),
+    "loras": ("loras", "lora", "Lora", "LyCORIS"),
+    "seedvr2_dit": ("seedvr2_dit", "seedvr2", "SEEDVR2"),
+    "seedvr2_vae": ("seedvr2_vae", "seedvr2", "SEEDVR2"),
+}
 
 
 def _strip_data_url(value: str) -> str:
@@ -225,24 +240,113 @@ def _safe_name(value: str, suffix: str = "") -> str:
     return safe
 
 
+def _model_category_aliases(kind: str) -> tuple[str, ...]:
+    return _MODEL_CATEGORY_ALIASES.get(kind, (kind,))
+
+
+def _read_extra_model_paths_yaml() -> dict[str, Any]:
+    candidates = []
+    comfy_root = _detect_comfy_root()
+    for path in (
+        os.path.join(comfy_root, "extra_model_paths.yaml"),
+        os.path.join(os.path.dirname(comfy_root), "extra_model_paths.yaml"),
+        os.path.join(os.getcwd(), "extra_model_paths.yaml"),
+    ):
+        if path not in candidates and os.path.isfile(path):
+            candidates.append(path)
+    if not candidates:
+        return {}
+    try:
+        import yaml  # type: ignore
+    except Exception:
+        return {}
+    for path in candidates:
+        try:
+            with open(path, "r", encoding="utf-8-sig") as handle:
+                data = yaml.safe_load(handle) or {}
+            return data if isinstance(data, dict) else {}
+        except Exception:
+            continue
+    return {}
+
+
+def _iter_extra_model_dirs(kind: str) -> list[str]:
+    data = _read_extra_model_paths_yaml()
+    aliases = {name.lower() for name in _model_category_aliases(kind)}
+    dirs: list[str] = []
+    seen: set[str] = set()
+
+    def _push(path: str | None) -> None:
+        if not path:
+            return
+        resolved = os.path.abspath(os.path.expandvars(os.path.expanduser(path)))
+        if resolved in seen or not os.path.isdir(resolved):
+            return
+        seen.add(resolved)
+        dirs.append(resolved)
+
+    for section in data.values():
+        if not isinstance(section, dict):
+            continue
+        base = str(section.get("base_path") or "").strip()
+        if not base:
+            continue
+        for key, value in section.items():
+            if str(key).lower() not in aliases:
+                continue
+            raw_lines = value if isinstance(value, list) else str(value or "").splitlines()
+            for raw in raw_lines:
+                part = str(raw or "").strip()
+                if not part:
+                    continue
+                _push(os.path.join(base, part))
+    return dirs
+
+
+def _scan_model_dirs(kind: str) -> list[str]:
+    items: list[str] = []
+    for base in _iter_extra_model_dirs(kind):
+        try:
+            for root, _dirs, files in os.walk(base):
+                for filename in files:
+                    if not filename.lower().endswith(_MODEL_EXTENSIONS):
+                        continue
+                    rel = os.path.relpath(os.path.join(root, filename), base).replace("\\", "/")
+                    items.append(rel)
+        except Exception:
+            continue
+    return sorted(dict.fromkeys(items), key=lambda x: x.lower())
+
+
 def _folder_list(kind: str) -> list[str]:
     if folder_paths is None:
-        return []
+        return _scan_model_dirs(kind)
+    cache_key = str(kind)
+    cached = _MODEL_LIST_CACHE.get(cache_key)
+    if cached and time.time() - cached[0] < _MODEL_LIST_CACHE_SECONDS:
+        return list(cached[1])
     names: list[str] = []
-    for candidate in (kind,):
+    for candidate in _model_category_aliases(kind):
         try:
             values = folder_paths.get_filename_list(candidate)
             if values:
                 names.extend(str(v) for v in values)
         except Exception:
             pass
+    names.extend(_scan_model_dirs(kind))
     seen = set()
     out = []
     for name in names:
         if name not in seen:
             seen.add(name)
             out.append(name)
-    return sorted(out, key=lambda x: x.lower())
+    result = sorted(out, key=lambda x: x.lower())
+    _MODEL_LIST_CACHE[cache_key] = (time.time(), result)
+    return list(result)
+
+
+def _clear_model_list_cache() -> None:
+    _MODEL_LIST_CACHE.clear()
 
 
 def _detect_comfy_root() -> str:
@@ -349,6 +453,7 @@ def _settings_payload() -> dict[str, Any]:
     settings = _read_easy_settings()
     models = {
         "unet": _folder_list("unet"),
+        "unet_gguf": _folder_list("unet_gguf"),
         "diffusion_models": _folder_list("diffusion_models"),
         "seedvr2_dit": _folder_list("seedvr2_dit") or _list_seedvr2_models("seedvr2_dit"),
         "seedvr2_vae": _folder_list("seedvr2_vae") or _list_seedvr2_models("seedvr2_vae"),
@@ -361,7 +466,7 @@ def _settings_payload() -> dict[str, Any]:
     if folder_paths is not None:
         try:
             mapping = getattr(folder_paths, "folder_names_and_paths", {}) or {}
-            for key in ("unet", "diffusion_models", "seedvr2_dit", "seedvr2_vae", "clip", "vae", "checkpoints", "loras"):
+            for key in ("unet", "unet_gguf", "diffusion_models", "seedvr2_dit", "seedvr2_vae", "clip", "vae", "checkpoints", "loras"):
                 entry = mapping.get(key)
                 if isinstance(entry, tuple) and entry:
                     model_roots[key] = [str(p) for p in (entry[0] or [])]

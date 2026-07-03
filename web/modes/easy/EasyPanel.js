@@ -4,7 +4,7 @@
  */
 
 import { bakeLayerBitmapOnWhite, findEasyLayer, getEasyRoleForMode } from './easyLayerRuntime.js';
-import { getCompatibleSeedVR2Models, isCompatibleT2IModel, normalizeModelName } from '../../utils/ModelDiscovery.js?v=20260626_EASY_FINAL_POLISH01';
+import { getCompatibleSeedVR2Models, isCompatibleT2IModel, normalizeModelName } from '../../utils/ModelDiscovery.js?v=20260703_EASY_KREA2_SETTINGS_FIX01';
 import { loadEasySettings } from '../../utils/EasyApi.js';
 
 const EASY_T2I_TEMPLATES = {
@@ -32,6 +32,20 @@ const EASY_T2I_TEMPLATES = {
         steps: 8,
         cfg: 1.0,
         guidance: 3.5,
+        lora1Enabled: false,
+        lora1Model: '',
+        lora1Strength: 0,
+    },
+    krea2: {
+        label: 'Krea 2',
+        scenarioKey: 'krea2',
+        contractId: 'easy_krea2_txt2img_v1',
+        clipType: 'krea2',
+        sampler: 'er_sde',
+        scheduler: 'simple',
+        steps: 8,
+        cfg: 1.0,
+        guidance: null,
         lora1Enabled: false,
         lora1Model: '',
         lora1Strength: 0,
@@ -118,10 +132,12 @@ export default class EasyPanel {
             t2iModelChoices: {
                 z: '',
                 fl2: '',
+                krea2: '',
             },
             t2iModels: {
                 z: [],
                 fl2: [],
+                krea2: [],
             },
             seedvr2DitChoice: '',
             seedvr2DitModels: [],
@@ -147,6 +163,7 @@ export default class EasyPanel {
             resizeImageOnCanvasSize: true,
             resizeKeepProportions: true,
             rescaleReferenceImage: true,
+            krea2RefineEnabled: false,
             drawOnly: false,
             outpaintDragSelection: true,
             outpaintPadding: null,
@@ -294,9 +311,13 @@ export default class EasyPanel {
     canGenerate() {
         const hasFluxRuntimeModels = !!(this.getSelectedEditModel() && this.getSelectedFluxClip() && this.getSelectedFluxVae());
         if (this.state.easyMode === 't2i') {
-            return this.state.t2iTemplate === 'z'
-                ? !!(this.getSelectedT2IModel() && this.getSelectedZClip() && this.getSelectedZVae())
-                : !!(this.getSelectedT2IModel() && this.getSelectedFluxClip() && this.getSelectedFluxVae());
+            if (this.state.t2iTemplate === 'z') {
+                return !!(this.getSelectedT2IModel() && this.getSelectedZClip() && this.getSelectedZVae());
+            }
+            if (this.state.t2iTemplate === 'krea2') {
+                return true;
+            }
+            return !!(this.getSelectedT2IModel() && this.getSelectedFluxClip() && this.getSelectedFluxVae());
         }
         if (this.state.easyMode === 'draw' || this.state.easyMode === 'i2i' || this.state.easyMode === 'inpaint' || this.state.easyMode === 'outpaint') {
             return hasFluxRuntimeModels;
@@ -339,6 +360,14 @@ export default class EasyPanel {
 
     getSelectedZVae() {
         return this.state.easyBackendSettings.zVae || this.state.vaeModels?.[0] || '';
+    }
+
+    getSelectedKrea2Clip() {
+        return this.state.easyBackendSettings.krea2Clip || this.state.clipModels?.[0] || '';
+    }
+
+    getSelectedKrea2Vae() {
+        return this.state.easyBackendSettings.krea2Vae || this.state.vaeModels?.[0] || '';
     }
 
     getModeLabel(mode = this.state.easyMode) {
@@ -390,6 +419,7 @@ export default class EasyPanel {
             const models = payload.models || {};
             const generationPool = [
                 ...(models.unet || []),
+                ...(models.unet_gguf || []),
                 ...(models.diffusion_models || []),
                 ...(models.checkpoints || []),
             ].map(normalizeModelName).filter(Boolean);
@@ -397,6 +427,7 @@ export default class EasyPanel {
                 generationModels: {
                     z: generationPool.filter((name) => isCompatibleT2IModel(name, 'z')),
                     fl2: generationPool.filter((name) => isCompatibleT2IModel(name, 'fl2')),
+                    krea2: generationPool.filter((name) => isCompatibleT2IModel(name, 'krea2')),
                 },
                 seedvr2DitModels: getCompatibleSeedVR2Models(models, generationPool),
                 seedvr2VaeModels: [...(models.seedvr2_vae || []), ...(models.vae || [])].map(normalizeModelName).filter(Boolean),
@@ -415,6 +446,7 @@ export default class EasyPanel {
             this.state.t2iModelChoices = {
                 z: this.pickInitialT2IModel('z', catalog.generationModels.z),
                 fl2: this.pickInitialT2IModel('fl2', catalog.generationModels.fl2),
+                krea2: this.pickInitialT2IModel('krea2', catalog.generationModels.krea2),
             };
             this.state.seedvr2DitChoice = this.pickInitialSeedVR2Model(this.state.seedvr2DitModels);
             this.state.lora1Model = this.state.lora1Enabled ? this.pickInitialLoraModel('lora1Model', this.state.loraModels) : '';
@@ -422,7 +454,7 @@ export default class EasyPanel {
         } catch (error) {
             console.warn('[EasyPanel] Failed loading t2i models', error);
             this.state.t2iError = 'Unable to load Easy model settings.';
-            this.state.t2iModels = { z: [], fl2: [] };
+            this.state.t2iModels = { z: [], fl2: [], krea2: [] };
             this.state.seedvr2DitModels = [];
             this.state.seedvr2VaeModels = [];
             this.state.clipModels = [];
@@ -438,6 +470,7 @@ export default class EasyPanel {
         const clean = settings && typeof settings === 'object' ? settings : {};
         const zModels = catalog.generationModels?.z || [];
         const fl2Models = catalog.generationModels?.fl2 || [];
+        const krea2Models = catalog.generationModels?.krea2 || [];
         const clipModels = catalog.clipModels || [];
         const vaeModels = catalog.vaeModels || [];
         const seedvr2DitModels = catalog.seedvr2DitModels || [];
@@ -446,10 +479,13 @@ export default class EasyPanel {
             ...clean,
             zModel: this.pickInstalled(clean.zModel, zModels),
             fl2Model: this.pickInstalled(clean.fl2Model, fl2Models),
+            krea2Model: this.pickInstalled(clean.krea2Model, krea2Models),
             zClip: this.pickInstalled(clean.zClip, clipModels),
             fl2Clip: this.pickInstalled(clean.fl2Clip, clipModels),
+            krea2Clip: this.pickInstalled(clean.krea2Clip, clipModels),
             zVae: this.pickInstalled(clean.zVae, vaeModels),
             fl2Vae: this.pickInstalled(clean.fl2Vae, vaeModels),
+            krea2Vae: this.pickInstalled(clean.krea2Vae, vaeModels),
             seedvr2DitModel: this.pickInstalled(clean.seedvr2DitModel, seedvr2DitModels),
             seedvr2VaeModel: this.pickInstalled(clean.seedvr2VaeModel, seedvr2VaeModels),
             seedMode: String(clean.seedMode || 'randomize') === 'locked' ? 'locked' : 'randomize',
@@ -459,7 +495,7 @@ export default class EasyPanel {
 
     pickInstalled(current, items = [], fallback = '') {
         const normalized = normalizeModelName(current);
-        if (normalized && items.includes(normalized)) return normalized;
+        if (normalized) return normalized;
         const fallbackName = normalizeModelName(fallback);
         if (fallbackName && items.includes(fallbackName)) return fallbackName;
         return items[0] || '';
@@ -473,6 +509,7 @@ export default class EasyPanel {
         };
         if (clean.zModel) this.state.t2iModelChoices.z = normalizeModelName(clean.zModel);
         if (clean.fl2Model) this.state.t2iModelChoices.fl2 = normalizeModelName(clean.fl2Model);
+        if (clean.krea2Model) this.state.t2iModelChoices.krea2 = normalizeModelName(clean.krea2Model);
         if (clean.seedvr2DitModel) this.state.seedvr2DitChoice = normalizeModelName(clean.seedvr2DitModel);
         this.state.seedMode = String(clean.seedMode || this.state.seedMode || 'randomize') === 'locked' ? 'locked' : 'randomize';
         this.state.seedValue = Math.max(0, Math.floor(Number(clean.seedValue ?? this.state.seedValue) || 0));
@@ -596,7 +633,11 @@ export default class EasyPanel {
         const lora2ModelOptions = (this.state.loraModels || [])
             .map((name) => `<option value="${name}" ${this.state.lora2Model === name ? 'selected' : ''}>${name}</option>`)
             .join('');
-        const t2iModelOpts = (this.state.t2iModels[this.state.t2iTemplate] || [])
+        const t2iModelList = this.state.t2iModels[this.state.t2iTemplate] || [];
+        const visibleT2IModelList = selectedModel && !t2iModelList.includes(selectedModel)
+            ? [selectedModel, ...t2iModelList]
+            : t2iModelList;
+        const t2iModelOpts = visibleT2IModelList
             .map((name) => `<option value="${name}" ${selectedModel === name ? 'selected' : ''}>${name}</option>`)
             .join('');
         const editModelOpts = (this.state.t2iModels.fl2 || [])
@@ -626,6 +667,16 @@ export default class EasyPanel {
                     <label>Template Family:</label>
                     <select id="easy-t2i-template" class="easy-panel__dropdown">${templateOpts}</select>
                 </div>
+                ${this.state.t2iTemplate === 'krea2' ? `
+                <div class="easy-panel__field-card easy-panel__field-card--compact">
+                    <label>Krea 2 Pass:</label>
+                    <label class="easy-panel__inline-toggle">
+                        <input id="easy-krea2-refine-toggle" type="checkbox" ${this.state.krea2RefineEnabled ? 'checked' : ''} />
+                        <span>Refinement / upscale pass</span>
+                    </label>
+                    <div class="easy-panel__field-note">Off saves/imports pass 1. On saves pass 1 and pass 2, then compares pass 1 with pass 2.</div>
+                </div>
+                ` : ''}
         ` : '';
         const showFl2EditModel = this.state.easyMode === 'draw' || this.state.easyMode === 'inpaint' || this.state.easyMode === 'outpaint' || this.state.easyMode === 'i2i';
         const editSections = (this.state.easyMode === 'draw' || this.state.easyMode === 'i2i') ? `
@@ -799,6 +850,7 @@ export default class EasyPanel {
         const lora2Strength = this.container.querySelector('#easy-lora2-strength');
         const outpaintSelectionToggle = this.container.querySelector('#easy-outpaint-selection-toggle');
         const outpaintSelectionClear = this.container.querySelector('#easy-outpaint-selection-clear');
+        const krea2RefineToggle = this.container.querySelector('#easy-krea2-refine-toggle');
 
         dimPreset?.addEventListener('change', (e) => {
             if (e.target.value === 'custom') return;
@@ -881,6 +933,10 @@ export default class EasyPanel {
         templateDropdown?.addEventListener('change', (e) => {
             this.state.t2iTemplate = e.target.value;
             this.refresh();
+        });
+
+        krea2RefineToggle?.addEventListener('change', (e) => {
+            this.state.krea2RefineEnabled = !!e.target.checked;
         });
 
         modelDropdown?.addEventListener('change', (e) => {
@@ -1092,10 +1148,14 @@ export default class EasyPanel {
             : EASY_FL2_EDIT_DEFAULTS;
         const activeVaeModel = this.state.easyMode === 't2i' && this.state.t2iTemplate === 'z'
             ? this.getSelectedZVae()
-            : this.getSelectedFluxVae();
+            : this.state.easyMode === 't2i' && this.state.t2iTemplate === 'krea2'
+                ? this.getSelectedKrea2Vae()
+                : this.getSelectedFluxVae();
         const activeClipModel = this.state.easyMode === 't2i' && this.state.t2iTemplate === 'z'
             ? this.getSelectedZClip()
-            : this.getSelectedFluxClip();
+            : this.state.easyMode === 't2i' && this.state.t2iTemplate === 'krea2'
+                ? this.getSelectedKrea2Clip()
+                : this.getSelectedFluxClip();
 
         const activeContractId = '';
         const generationMode = this.state.easyMode === 'draw' ? 'i2i' : this.state.easyMode;
@@ -1123,6 +1183,7 @@ export default class EasyPanel {
             width: this.state.width,
             height: this.state.height,
             rescaleReferenceImage: this.state.rescaleReferenceImage !== false,
+            krea2RefineEnabled: !!this.state.krea2RefineEnabled,
             ...this.getEasyLoraSettings(),
         };
 
@@ -1171,6 +1232,27 @@ export default class EasyPanel {
             executionPayload.seedvr2DitModel = this.getSelectedSeedVR2Model();
             executionPayload.seedvr2VaeModel = this.state.easyBackendSettings.seedvr2VaeModel || '';
             await wr.executeEasyUpscaleStandalone(executionPayload);
+            return;
+        }
+        if (this.state.easyMode === 't2i' && this.state.t2iTemplate === 'krea2' && typeof wr.executeEasyKrea2Standalone === 'function') {
+            const kreaModel = this.state.t2iModelChoices.krea2 || this.getSelectedT2IModel();
+            if (!kreaModel) {
+                this.eventBus.emit('status:message', 'Easy Text to Image: choose an installed Krea 2 model in Settings.');
+                return;
+            }
+            await wr.executeEasyKrea2Standalone({
+                ...executionPayload,
+                templateKey: 'krea2',
+                scenarioKey: 'krea2',
+                modelChoice: kreaModel,
+                generationModel: kreaModel,
+                clipModel: this.getSelectedKrea2Clip(),
+                vaeModel: this.getSelectedKrea2Vae(),
+                clipType: EASY_T2I_TEMPLATES.krea2.clipType,
+                sampler: EASY_T2I_TEMPLATES.krea2.sampler,
+                scheduler: EASY_T2I_TEMPLATES.krea2.scheduler,
+                refineEnabled: !!this.state.krea2RefineEnabled,
+            });
             return;
         }
         if (this.state.easyMode === 't2i' && typeof wr.executeEasyZImageStandalone === 'function') {
@@ -1242,6 +1324,21 @@ export default class EasyPanel {
             wr.setLora3Model?.('');
             wr.setLora3Strength?.(0);
             this.eventBus.emit('engine:changed', 'z');
+        } else if (templateKey === 'krea2') {
+            wr.setEngine?.('krea2');
+            wr.activePanel = 'krea2';
+            wr.fl2PanelScenario = null;
+            wr.z3ControlNetEnabled = false;
+            wr.setClipType?.(template.clipType);
+            wr.setUnetModel?.(chosenModel);
+            wr.setVaeModel?.(this.getSelectedKrea2Vae());
+            wr.setClip1Model?.(this.getSelectedKrea2Clip());
+            wr.setGlobalGuidance?.(1.0);
+            this.applyEasyLoras(wr);
+            wr.setLora3Enabled?.(false);
+            wr.setLora3Model?.('');
+            wr.setLora3Strength?.(0);
+            this.eventBus.emit('engine:changed', 'krea2');
         } else {
             wr.setEngine?.('flux');
             wr.activePanel = 'fl2';

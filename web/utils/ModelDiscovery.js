@@ -23,6 +23,9 @@ export function isCompatibleT2IModel(name, templateKey) {
     if (templateKey === 'fl2') {
         return /(flux[\s._-]*2|fl2|klein[\s._-]*9b)/i.test(normalized);
     }
+    if (templateKey === 'krea2') {
+        return /(krea[\s._-]*2|krea2|krea[\s._-]*turbo|krea2turbo)/i.test(normalized);
+    }
     return false;
 }
 
@@ -63,6 +66,7 @@ export async function loadInstalledGenerationModelCatalog(options = {}) {
         generationModels: {
             z: mergedGenerationModels.filter((name) => isCompatibleT2IModel(name, 'z')),
             fl2: mergedGenerationModels.filter((name) => isCompatibleT2IModel(name, 'fl2')),
+            krea2: mergedGenerationModels.filter((name) => isCompatibleT2IModel(name, 'krea2')),
         },
         seedvr2DitModels: [],
         loraModels: [],

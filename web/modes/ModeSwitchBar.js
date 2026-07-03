@@ -3,8 +3,8 @@
  * Header bar rendered from ModeRegistry, not hardcoded mode buttons.
  */
 
-import { getModeDefinitions, normalizeMode } from '../core/ModeRegistry.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02';
-import { getGoyaBuildLabel } from '../app/BuildInfo.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02';
+import { getModeDefinitions, normalizeMode } from '../core/ModeRegistry.js?v=20260703_EASY_KREA2_SETTINGS_FIX01';
+import { getGoyaBuildLabel } from '../app/BuildInfo.js?v=20260703_EASY_KREA2_SETTINGS_FIX01';
 
 export default class ModeSwitchBar {
     constructor(container, eventBus, initialMode = 'easy') {

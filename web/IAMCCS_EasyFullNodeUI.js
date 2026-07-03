@@ -1,21 +1,21 @@
 import EventBus from "./utils/EventBus.js";
 import Constants from "./utils/Constants.js";
-import CanvasView from "./ui/Canvas.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02";
-import CanvasToolbar from "./ui/CanvasToolbar.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02";
-import StatusBar from "./ui/StatusBar.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02";
-import EasyLayerManager from "./engine/EasyLayerManager.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02";
-import EasyMaskManager from "./engine/EasyMaskManager.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02";
-import EasyPromptManager from "./engine/EasyPromptManager.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02";
-import EasyStateBridge from "./engine/EasyStateBridge.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02";
-import WorkflowRunner from "./engine/WorkflowRunner.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02";
-import EasySettingsPanel from "./modes/easy/EasySettingsPanel.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02";
+import CanvasView from "./ui/Canvas.js?v=20260703_EASY_KREA2_SETTINGS_FIX01";
+import CanvasToolbar from "./ui/CanvasToolbar.js?v=20260703_EASY_KREA2_SETTINGS_FIX01";
+import StatusBar from "./ui/StatusBar.js?v=20260703_EASY_KREA2_SETTINGS_FIX01";
+import EasyLayerManager from "./engine/EasyLayerManager.js?v=20260703_EASY_KREA2_SETTINGS_FIX01";
+import EasyMaskManager from "./engine/EasyMaskManager.js?v=20260703_EASY_KREA2_SETTINGS_FIX01";
+import EasyPromptManager from "./engine/EasyPromptManager.js?v=20260703_EASY_KREA2_SETTINGS_FIX01";
+import EasyStateBridge from "./engine/EasyStateBridge.js?v=20260703_EASY_KREA2_SETTINGS_FIX01";
+import WorkflowRunner from "./engine/WorkflowRunner.js?v=20260703_EASY_KREA2_SETTINGS_FIX01";
+import EasySettingsPanel from "./modes/easy/EasySettingsPanel.js?v=20260703_EASY_KREA2_SETTINGS_FIX01";
 import UIHelpers from "./utils/UIHelpers.js";
-import ModeSwitchBar from "./modes/ModeSwitchBar.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02";
-import LayoutRouter from "./modes/LayoutRouter.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02";
-import { GOYA_BUILD_INFO, getGoyaBuildLabel } from "./app/BuildInfo.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02";
+import ModeSwitchBar from "./modes/ModeSwitchBar.js?v=20260703_EASY_KREA2_SETTINGS_FIX01";
+import LayoutRouter from "./modes/LayoutRouter.js?v=20260703_EASY_KREA2_SETTINGS_FIX01";
+import { GOYA_BUILD_INFO, getGoyaBuildLabel } from "./app/BuildInfo.js?v=20260703_EASY_KREA2_SETTINGS_FIX01";
 
-const EASY_MODE_CSS_URL = new URL("./styles/easy_mode.css", import.meta.url).href + "?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02";
-const NODE_PREVIEW_CSS_URL = new URL("./styles/node_preview.css", import.meta.url).href + "?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02";const EASY_STATE_SCHEMA = "iamccs.goyai.easy.state";
+const EASY_MODE_CSS_URL = new URL("./styles/easy_mode.css", import.meta.url).href + "?v=20260703_EASY_KREA2_SETTINGS_FIX01";
+const NODE_PREVIEW_CSS_URL = new URL("./styles/node_preview.css", import.meta.url).href + "?v=20260703_EASY_KREA2_SETTINGS_FIX01";const EASY_STATE_SCHEMA = "iamccs.goyai.easy.state";
 const EASY_STATE_BUILD = "IAMCCS_GoyAIcanvas_EasyFull_AllInOne_State_20260626";
 let stylesheetInjected = false;
 

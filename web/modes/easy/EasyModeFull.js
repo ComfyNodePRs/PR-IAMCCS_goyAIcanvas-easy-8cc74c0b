@@ -3,14 +3,14 @@
  * Entry point for EASY mode - beginner-friendly UI
  */
 
-import EasyPanel from './EasyPanel.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02';
-import EasyGallery from './EasyGallery.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02';
-import EasyShortcutRail from './EasyShortcutRail.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02';
-import EasyDrawPanel from './EasyDrawPanel.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02';
-import EasyLayerBox from './EasyLayerBox.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02';
-import EasySelectionOverlay from './EasySelectionOverlay.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02';
-import EasyProgressPanel from './EasyProgressPanel.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02';
-import EasyPromptPanel from './EasyPromptPanel.js?v=20260630_EASY_IMMEDIATE_EDIT_RESULT02';
+import EasyPanel from './EasyPanel.js?v=20260703_EASY_KREA2_SETTINGS_FIX01';
+import EasyGallery from './EasyGallery.js?v=20260703_EASY_KREA2_SETTINGS_FIX01';
+import EasyShortcutRail from './EasyShortcutRail.js?v=20260703_EASY_KREA2_SETTINGS_FIX01';
+import EasyDrawPanel from './EasyDrawPanel.js?v=20260703_EASY_KREA2_SETTINGS_FIX01';
+import EasyLayerBox from './EasyLayerBox.js?v=20260703_EASY_KREA2_SETTINGS_FIX01';
+import EasySelectionOverlay from './EasySelectionOverlay.js?v=20260703_EASY_KREA2_SETTINGS_FIX01';
+import EasyProgressPanel from './EasyProgressPanel.js?v=20260703_EASY_KREA2_SETTINGS_FIX01';
+import EasyPromptPanel from './EasyPromptPanel.js?v=20260703_EASY_KREA2_SETTINGS_FIX01';
 
 export default class EasyMode {
     constructor(workspace, eventBus, modules) {
@@ -93,7 +93,7 @@ export default class EasyMode {
         const onFinal = ({ url, name, data } = {}) => {
             if (!url) return;
             const mode = String(data?.mode || data?.intentMode || '').toLowerCase();
-            const baselineDataUrl = this._lastSourcePayload?.dataUrl || this.modules?.canvasView?._preRunCompositeDataUrl || '';
+            const baselineDataUrl = data?.compareBaselineUrl || this._lastSourcePayload?.dataUrl || this.modules?.canvasView?._preRunCompositeDataUrl || '';
             const comparePayload = {
                 dataUrl: url,
                 baselineDataUrl,
@@ -109,7 +109,7 @@ export default class EasyMode {
                 this.eventBus.emit('canvas:compare:set', comparePayload);
                 this.eventBus.emit('compare:toggle', { enabled: true, source: 'easy-final-compare' });
             }
-            const canvasImportModes = new Set(['draw', 'z', 't2i', 'txt2img', 'text_to_image', 'img2img', 'i2i', 'inpaint', 'outpaint', 'upscale']);
+            const canvasImportModes = new Set(['draw', 'z', 'krea2', 't2i', 'txt2img', 'text_to_image', 'img2img', 'i2i', 'inpaint', 'outpaint', 'upscale']);
             if (canvasImportModes.has(mode)) {
                 this._importFinalImageToCanvas(url, name || `Easy ${mode} result`, {
                     source: `easy-${mode}-final`,
@@ -134,7 +134,7 @@ export default class EasyMode {
                 // reaches the canvas once and the mask/frame can be reset deterministically.
                 return;
             }
-            const canvasImportModes = new Set(['draw', 'z', 't2i', 'txt2img', 'text_to_image', 'img2img', 'i2i', 'upscale']);
+            const canvasImportModes = new Set(['draw', 'z', 'krea2', 't2i', 'txt2img', 'text_to_image', 'img2img', 'i2i', 'upscale']);
             if (canvasImportModes.has(normalizedMode)) {
                 this._importFinalImageToCanvas(url, name || `Easy ${normalizedMode} result`);
             }

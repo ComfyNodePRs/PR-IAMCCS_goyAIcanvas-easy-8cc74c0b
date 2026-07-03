@@ -2,7 +2,7 @@
 
 ![goyAIcanvas logo](web/assets/goyaicanvas.png)
 
-**Version:** 1.0.2  
+**Version:** 1.0.3  
 **Author / project:** [patreon.com/IAMCCS](https://patreon.com/IAMCCS)  
 **ComfyUI node name:** `IAMCCS_goyAIcanvas-easy`
 
@@ -29,6 +29,7 @@ EASY is not a wrapper for the larger goyAIcanvas node. It is a separate node wit
 - Canvas size presets and custom canvas size.
 - Resize / keep proportions controls for existing canvas images.
 - Text to image templates.
+- Krea 2 text to image template with optional double-pass refinement/upscale.
 - Image to image with canvas composite input.
 - Draw mode that routes through the image-to-image backend.
 - Brush / pencil / erase / fill tools.
@@ -114,6 +115,7 @@ Recommended commercial-friendly working state:
 
 Optional templates may require:
 
+- Krea 2 compatible diffusion model, CLIP/text encoder, and VAE files for the Krea 2 text-to-image double-pass template.
 - Flux.2 / FL9B compatible model files for 9B workflows.
 - GGUF text encoder or model files for GGUF workflows.
 - SeedVR2 DiT and VAE models for SeedVR2 upscale.
