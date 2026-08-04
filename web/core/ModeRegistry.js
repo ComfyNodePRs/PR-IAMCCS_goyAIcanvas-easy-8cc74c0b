@@ -4,7 +4,7 @@ export const MODE_DEFINITIONS = Object.freeze([
         label: "EASY",
         tier: "public",
         status: "active",
-        loader: () => import("../modes/easy/EasyMode.js?v=20260703_EASY_KREA2_SETTINGS_FIX01"),
+        loader: () => import("../modes/easy/EasyMode.js?v=20260721_KREA2_CLIP4B02"),
     },
 ]);
 
@@ -40,5 +40,3 @@ export function normalizeMode(mode, fallback = "easy") {
 export function shouldReuseMode(mode) {
     return !NON_PERSISTENT_MODES.has(mode);
 }
-
-

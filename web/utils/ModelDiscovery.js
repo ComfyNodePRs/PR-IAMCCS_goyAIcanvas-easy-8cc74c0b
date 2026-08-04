@@ -29,6 +29,19 @@ export function isCompatibleT2IModel(name, templateKey) {
     return false;
 }
 
+export function isCompatibleKrea2Clip(name) {
+    const normalized = normalizeModelName(name).toLowerCase();
+    if (!normalized) return false;
+    const isQwen3Vl4B = /qwen[\s._\\/-]*3[\s._\\/-]*vl[\s._\\/-]*4[\s._-]*b/i.test(normalized)
+        || /qwen3vl[\s._\\/-]*4[\s._-]*b/i.test(normalized);
+    const isNamedKreaEncoder = /krea[\s._-]*2/i.test(normalized) && !/[\s._\\/-]8[\s._-]*b/i.test(normalized);
+    return isQwen3Vl4B || isNamedKreaEncoder;
+}
+
+export function getCompatibleKrea2Clips(items = []) {
+    return dedupeModelNames(items).filter(isCompatibleKrea2Clip);
+}
+
 export function getCompatibleSeedVR2Models(models = {}, fallbackPool = []) {
     const dedicated = dedupeModelNames([
         ...(models.seedvr2_dit || []),

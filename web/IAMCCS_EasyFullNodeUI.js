@@ -7,14 +7,14 @@ import EasyLayerManager from "./engine/EasyLayerManager.js?v=20260703_EASY_KREA2
 import EasyMaskManager from "./engine/EasyMaskManager.js?v=20260703_EASY_KREA2_SETTINGS_FIX01";
 import EasyPromptManager from "./engine/EasyPromptManager.js?v=20260703_EASY_KREA2_SETTINGS_FIX01";
 import EasyStateBridge from "./engine/EasyStateBridge.js?v=20260703_EASY_KREA2_SETTINGS_FIX01";
-import WorkflowRunner from "./engine/WorkflowRunner.js?v=20260703_EASY_KREA2_SETTINGS_FIX01";
-import EasySettingsPanel from "./modes/easy/EasySettingsPanel.js?v=20260703_EASY_KREA2_SETTINGS_FIX01";
+import WorkflowRunner from "./engine/WorkflowRunner.js?v=20260729_KLEIN_INPAINT01";
+import EasySettingsPanel from "./modes/easy/EasySettingsPanel.js?v=20260721_KREA2_CLIP4B02";
 import UIHelpers from "./utils/UIHelpers.js";
 import ModeSwitchBar from "./modes/ModeSwitchBar.js?v=20260703_EASY_KREA2_SETTINGS_FIX01";
 import LayoutRouter from "./modes/LayoutRouter.js?v=20260703_EASY_KREA2_SETTINGS_FIX01";
-import { GOYA_BUILD_INFO, getGoyaBuildLabel } from "./app/BuildInfo.js?v=20260703_EASY_KREA2_SETTINGS_FIX01";
+import { GOYA_BUILD_INFO, getGoyaBuildLabel } from "./app/BuildInfo.js?v=20260729_KLEIN_INPAINT01";
 
-const EASY_MODE_CSS_URL = new URL("./styles/easy_mode.css", import.meta.url).href + "?v=20260703_EASY_KREA2_SETTINGS_FIX01";
+const EASY_MODE_CSS_URL = new URL("./styles/easy_mode.css", import.meta.url).href + "?v=20260721_KREA2_I2I01";
 const NODE_PREVIEW_CSS_URL = new URL("./styles/node_preview.css", import.meta.url).href + "?v=20260703_EASY_KREA2_SETTINGS_FIX01";const EASY_STATE_SCHEMA = "iamccs.goyai.easy.state";
 const EASY_STATE_BUILD = "IAMCCS_GoyAIcanvas_EasyFull_AllInOne_State_20260626";
 let stylesheetInjected = false;
@@ -2306,18 +2306,3 @@ export default class IAMCCS_EasyFullNodeUI {
         return widget.value ?? fallback;
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

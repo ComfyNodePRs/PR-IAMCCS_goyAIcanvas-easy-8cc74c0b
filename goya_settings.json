@@ -1,19 +1,19 @@
 {
   "goyai_easy_backend": {
     "generationModels": {
-      "zModel": "",
-      "zClip": "",
-      "zVae": "",
-      "fl2Model": "",
-      "fl2Clip": "",
-      "fl2Vae": "",
-      "krea2Model": "",
-      "krea2Clip": "",
-      "krea2Vae": "",
-      "seedvr2DitModel": "",
-      "seedvr2VaeModel": "",
+      "zModel": "z_image_turbo_fp8_e5m2.safetensors",
+      "zClip": "qwen_3_4b.safetensors",
+      "zVae": "ae.safetensors",
+      "fl2Model": "flux-2-klein-9b-fp8.safetensors",
+      "fl2Clip": "qwen_3_8b_fp8mixed.safetensors",
+      "fl2Vae": "flux2-vae.safetensors",
+      "krea2Model": "krea2TurboOfficialComfy_krea2TurboFp8.safetensors",
+      "krea2Clip": "qwen3vl_4b_int8.safetensors",
+      "krea2Vae": "Wan2_1_VAE_bf16.safetensors",
+      "seedvr2DitModel": "seedvr2_ema_3b-Q4_K_M.gguf",
+      "seedvr2VaeModel": "ema_vae_fp16.safetensors",
       "seedMode": "randomize",
-      "seedValue": 0,
+      "seedValue": 730631483804876,
       "zControlModel": ""
     }
   }

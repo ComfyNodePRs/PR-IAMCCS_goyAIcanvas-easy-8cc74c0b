@@ -1,5 +1,6 @@
 import Constants from "../utils/Constants.js";
 import { loadEasyWorkflow, saveEasyAsset } from "../utils/EasyApi.js";
+import Krea2EditWorkflowBuilder from "./Krea2EditWorkflowBuilder.js?v=20260721_KREA2_CLIP4B02";
 
 const EASY_OUTPUT_PREFIX = "goya_output";
 const EASY_RANDOM_SEED_MAX = 1125899906842624;
@@ -18,6 +19,10 @@ export default class WorkflowRunner {
         this.easyCanvasHeight = Constants.CANVAS_HEIGHT;
         this._generationSource = "easy";
         this._easyResultPollSerial = 0;
+        this.krea2EditBuilder = new Krea2EditWorkflowBuilder({
+            outputPrefix: EASY_OUTPUT_PREFIX,
+            outputName: "goyai_easy_i2i",
+        });
 
         this.seed = -1;
         this.steps = 8;
@@ -395,6 +400,45 @@ export default class WorkflowRunner {
         });
     }
 
+    async _measureEasyInpaintCrop(maskImageDataUrl) {
+        const image = await this._loadEasyStandaloneImage(maskImageDataUrl);
+        const width = Math.max(1, image.naturalWidth || image.width || 1);
+        const height = Math.max(1, image.naturalHeight || image.height || 1);
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        if (!ctx) return { width: 1024, height: 1024 };
+        ctx.drawImage(image, 0, 0, width, height);
+
+        const pixels = ctx.getImageData(0, 0, width, height).data;
+        let minX = width;
+        let minY = height;
+        let maxX = -1;
+        let maxY = -1;
+        for (let y = 0; y < height; y += 1) {
+            for (let x = 0; x < width; x += 1) {
+                const offset = (y * width + x) * 4;
+                const alpha = pixels[offset + 3];
+                const intensity = Math.max(pixels[offset], pixels[offset + 1], pixels[offset + 2]);
+                if (alpha <= 16 || intensity <= 16) continue;
+                minX = Math.min(minX, x);
+                minY = Math.min(minY, y);
+                maxX = Math.max(maxX, x);
+                maxY = Math.max(maxY, y);
+            }
+        }
+
+        if (maxX < minX || maxY < minY) return { width: 1024, height: 1024 };
+        const maskMaxDimension = Math.max(maxX - minX + 1, maxY - minY + 1);
+        const target = Math.min(1536, Math.max(512, Math.ceil((maskMaxDimension * 1.5) / 64) * 64));
+        return {
+            width: target,
+            height: target,
+            bounds: { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 },
+        };
+    }
+
     async _prepareEasyOutpaintPayload(sourceImageDataUrl, outpaintPadding = {}) {
         const source = await this._loadEasyStandaloneImage(sourceImageDataUrl);
         const left = Math.max(0, Math.round(Number(outpaintPadding?.left) || 0));
@@ -498,6 +542,16 @@ export default class WorkflowRunner {
 
     _patchEasyStandaloneWorkflow(graph, params = {}, assets = {}, mode = "i2i") {
         if (mode === "draw" || mode === "i2i") {
+            if (mode === "i2i" && String(params.i2iTemplate || "flux2").toLowerCase() === "krea2") {
+                return this.krea2EditBuilder.build(params, assets, {
+                    seed: this.seed,
+                    width: this.easyCanvasWidth || this.canvasWidth,
+                    height: this.easyCanvasHeight || this.canvasHeight,
+                    unetModel: this.unetModel,
+                    clipModel: this.clip1Model,
+                    vaeModel: this.vaeModel,
+                });
+            }
             return this._buildEasyReferenceI2IPrompt(params, assets, mode);
         }
         if (mode === "outpaint") {
@@ -513,8 +567,14 @@ export default class WorkflowRunner {
         const clipType = String(params.clipType || this.clipType || "flux2").trim();
         const sampler = String(params.sampler || this.sampler || "euler").trim();
         const scheduler = String(params.scheduler || this.scheduler || "beta").trim();
-        const steps = Math.max(1, Math.round(Number(params.steps || this.steps || 8) || 8));
-        const cfg = Number(params.cfg || this.cfg || 1) || 1;
+        const workflowSampler = entries.find(([, node]) => String(node?.class_type || "") === "KSampler")?.[1]?.inputs || {};
+        const isBaseInpaintModel = mode === "inpaint" && /(?:^|[-_. ])base(?:[-_. ]|$)/i.test(model);
+        const steps = mode === "inpaint"
+            ? (isBaseInpaintModel ? 20 : Math.max(1, Math.round(Number(workflowSampler.steps || 4) || 4)))
+            : Math.max(1, Math.round(Number(params.steps || this.steps || 8) || 8));
+        const cfg = mode === "inpaint" && isBaseInpaintModel
+            ? 5
+            : (Number(params.cfg || this.cfg || 1) || 1);
         const rawSeed = Number(params.seed ?? this.seed);
         const seed = Number.isFinite(rawSeed) && rawSeed >= 0
             ? Math.floor(rawSeed)
@@ -576,10 +636,10 @@ export default class WorkflowRunner {
             if (Object.prototype.hasOwnProperty.call(inputs, "scheduler")) inputs.scheduler = scheduler;
             if (Object.prototype.hasOwnProperty.call(inputs, "denoise")) inputs.denoise = denoise;
             if (classType === "InpaintCropImproved") {
-                if (Object.prototype.hasOwnProperty.call(inputs, "output_target_width")) inputs.output_target_width = width;
-                if (Object.prototype.hasOwnProperty.call(inputs, "output_target_height")) inputs.output_target_height = height;
-                if (Object.prototype.hasOwnProperty.call(inputs, "preresize_min_width")) inputs.preresize_min_width = width;
-                if (Object.prototype.hasOwnProperty.call(inputs, "preresize_min_height")) inputs.preresize_min_height = height;
+                const cropWidth = Math.max(64, Math.round(Number(params.inpaintCrop?.width || 1024) || 1024));
+                const cropHeight = Math.max(64, Math.round(Number(params.inpaintCrop?.height || cropWidth) || cropWidth));
+                if (Object.prototype.hasOwnProperty.call(inputs, "output_target_width")) inputs.output_target_width = cropWidth;
+                if (Object.prototype.hasOwnProperty.call(inputs, "output_target_height")) inputs.output_target_height = cropHeight;
             }
             if (classType === "SaveImage" && Object.prototype.hasOwnProperty.call(inputs, "filename_prefix")) {
                 inputs.filename_prefix = `${EASY_OUTPUT_PREFIX}/goyai_easy_${mode}`;
@@ -616,6 +676,7 @@ export default class WorkflowRunner {
         const width = Math.max(64, Math.round(Number(params.width || this.easyCanvasWidth || this.canvasWidth || 1024) || 1024));
         const height = Math.max(64, Math.round(Number(params.height || this.easyCanvasHeight || this.canvasHeight || 1024) || 1024));
         const sourceImage = this._easyAssetLoadImageValue(assets.source);
+        const secondaryImage = this._easyAssetLoadImageValue(assets.reference);
 
         if (!model) throw new Error(`Easy ${modeLabel}: choose an installed Flux/Klein model in Settings.`);
         if (!vae) throw new Error(`Easy ${modeLabel}: choose an installed VAE in Settings.`);
@@ -688,6 +749,31 @@ export default class WorkflowRunner {
             class_type: "VAEEncode",
             inputs: { pixels: referenceImageOut, vae: [idVae, 0] },
         };
+        let secondaryLatentOut = null;
+        if (secondaryImage) {
+            const idSecondaryLoad = id();
+            prompt[idSecondaryLoad] = { class_type: "LoadImage", inputs: { image: secondaryImage, upload: "image" } };
+            let secondaryImageOut = [idSecondaryLoad, 0];
+            if (rescaleReferenceImage) {
+                const idSecondaryScale = id();
+                prompt[idSecondaryScale] = {
+                    class_type: "ImageScaleToTotalPixels",
+                    inputs: {
+                        image: secondaryImageOut,
+                        upscale_method: "lanczos",
+                        megapixels: Math.max(0.1, Number(params.referenceMegapixels || 1) || 1),
+                        resolution_steps: 1,
+                    },
+                };
+                secondaryImageOut = [idSecondaryScale, 0];
+            }
+            const idSecondaryEncode = id();
+            prompt[idSecondaryEncode] = {
+                class_type: "VAEEncode",
+                inputs: { pixels: secondaryImageOut, vae: [idVae, 0] },
+            };
+            secondaryLatentOut = [idSecondaryEncode, 0];
+        }
         const idPositive = id();
         prompt[idPositive] = {
             class_type: "CLIPTextEncode",
@@ -703,11 +789,29 @@ export default class WorkflowRunner {
             class_type: "ReferenceLatent",
             inputs: { conditioning: [idPositive, 0], latent: [idEncode, 0] },
         };
+        let positiveConditioningOut = [idPositiveRef, 0];
+        if (secondaryLatentOut) {
+            const idPositiveRefB = id();
+            prompt[idPositiveRefB] = {
+                class_type: "ReferenceLatent",
+                inputs: { conditioning: positiveConditioningOut, latent: secondaryLatentOut },
+            };
+            positiveConditioningOut = [idPositiveRefB, 0];
+        }
         const idNegativeRef = id();
         prompt[idNegativeRef] = {
             class_type: "ReferenceLatent",
             inputs: { conditioning: [idNegative, 0], latent: [idEncode, 0] },
         };
+        let negativeConditioningOut = [idNegativeRef, 0];
+        if (secondaryLatentOut) {
+            const idNegativeRefB = id();
+            prompt[idNegativeRefB] = {
+                class_type: "ReferenceLatent",
+                inputs: { conditioning: negativeConditioningOut, latent: secondaryLatentOut },
+            };
+            negativeConditioningOut = [idNegativeRefB, 0];
+        }
         const idLatent = id();
         prompt[idLatent] = {
             class_type: "EmptyFlux2LatentImage",
@@ -716,7 +820,7 @@ export default class WorkflowRunner {
         const idGuider = id();
         prompt[idGuider] = {
             class_type: "CFGGuider",
-            inputs: { model: [idSampling, 0], positive: [idPositiveRef, 0], negative: [idNegativeRef, 0], cfg },
+            inputs: { model: [idSampling, 0], positive: positiveConditioningOut, negative: negativeConditioningOut, cfg },
         };
         const idNoise = id();
         prompt[idNoise] = { class_type: "RandomNoise", inputs: { noise_seed: seed } };
@@ -761,6 +865,7 @@ export default class WorkflowRunner {
                 width,
                 height,
                 rescaleReferenceImage,
+                referenceCount: secondaryImage ? 2 : 1,
                 mode: normalizedMode,
                 workflow: `flux2_easycanvas_img2img_builtin`,
             },
@@ -1160,6 +1265,15 @@ export default class WorkflowRunner {
                 gallery: mode !== "outpaint" && mode !== "inpaint",
                 gallery_prefix: `goyai_easy_${mode}_before`,
             });
+            let referenceAsset = null;
+            const secondaryReferenceImageDataUrl = String(params.secondaryReferenceImageDataUrl || "");
+            if (mode === "i2i" && secondaryReferenceImageDataUrl.startsWith("data:image/")) {
+                referenceAsset = await this._saveEasyStandaloneAsset(
+                    secondaryReferenceImageDataUrl,
+                    "goyai_easy_i2i_reference",
+                    { gallery: false },
+                );
+            }
             if (sourceAsset?.gallery_url) {
                 const sourcePayload = {
                     mode,
@@ -1185,10 +1299,18 @@ export default class WorkflowRunner {
                 if (!maskImageDataUrl.startsWith("data:image/")) {
                     throw new Error(mode === "outpaint" ? "Easy outpaint: drag a frame outside the image before generating." : "Easy inpaint: paint a mask before generating.");
                 }
+                if (mode === "inpaint") {
+                    executionParams.inpaintCrop = await this._measureEasyInpaintCrop(maskImageDataUrl);
+                }
                 maskAsset = await this._saveEasyStandaloneAsset(maskImageDataUrl, `goyai_easy_${mode}_mask`);
             }
             const workflow = await this._loadEasyStandaloneWorkflow(mode);
-            const { prompt, meta } = this._patchEasyStandaloneWorkflow(workflow, executionParams, { source: sourceAsset, mask: maskAsset }, mode);
+            const { prompt, meta } = this._patchEasyStandaloneWorkflow(
+                workflow,
+                executionParams,
+                { source: sourceAsset, mask: maskAsset, reference: referenceAsset },
+                mode,
+            );
             const queuePayload = {
                 prompt,
                 client_id: this._getComfyClientId(),

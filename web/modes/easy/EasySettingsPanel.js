@@ -1,5 +1,5 @@
 import { loadEasySettings, saveEasySettings } from '../../utils/EasyApi.js';
-import { dedupeModelNames, getCompatibleSeedVR2Models, isCompatibleT2IModel, normalizeModelName } from '../../utils/ModelDiscovery.js?v=20260703_EASY_KREA2_SETTINGS_FIX01';
+import { dedupeModelNames, getCompatibleKrea2Clips, getCompatibleSeedVR2Models, isCompatibleT2IModel, normalizeModelName } from '../../utils/ModelDiscovery.js?v=20260721_KREA2_CLIP4B01';
 
 const EMPTY_SETTINGS = {
     zModel: '',
@@ -59,6 +59,7 @@ export default class EasySettingsPanel {
             fl2Models: [],
             krea2Models: [],
             clips: [],
+            krea2Clips: [],
             vaes: [],
             seedvr2Models: [],
             seedvr2Vaes: [],
@@ -111,11 +112,13 @@ export default class EasySettingsPanel {
             ...(models.diffusion_models || []),
             ...(models.checkpoints || []),
         ]);
+        const clips = dedupeModelNames(models.clip || []);
         this.catalog = {
             zModels: generationPool.filter((name) => isCompatibleT2IModel(name, 'z')),
             fl2Models: generationPool.filter((name) => isCompatibleT2IModel(name, 'fl2')),
             krea2Models: generationPool.filter((name) => isCompatibleT2IModel(name, 'krea2')),
-            clips: dedupeModelNames(models.clip || []),
+            clips,
+            krea2Clips: getCompatibleKrea2Clips(clips),
             vaes: dedupeModelNames(models.vae || []),
             seedvr2Models: getCompatibleSeedVR2Models(models, generationPool),
             seedvr2Vaes: dedupeModelNames([...(models.seedvr2_vae || []), ...(models.vae || [])]),
@@ -131,7 +134,7 @@ export default class EasySettingsPanel {
         this.settings.krea2Model = this._keepInstalled(this.settings.krea2Model, this.catalog.krea2Models);
         this.settings.zClip = this._keepInstalled(this.settings.zClip, this.catalog.clips);
         this.settings.fl2Clip = this._keepInstalled(this.settings.fl2Clip, this.catalog.clips);
-        this.settings.krea2Clip = this._keepInstalled(this.settings.krea2Clip, this.catalog.clips);
+        this.settings.krea2Clip = this._keepInstalled(this.settings.krea2Clip, this.catalog.krea2Clips, false);
         this.settings.zVae = this._keepInstalled(this.settings.zVae, this.catalog.vaes);
         this.settings.fl2Vae = this._keepInstalled(this.settings.fl2Vae, this.catalog.vaes);
         this.settings.krea2Vae = this._keepInstalled(this.settings.krea2Vae, this.catalog.vaes);
@@ -141,9 +144,9 @@ export default class EasySettingsPanel {
         this.settings.seedValue = Math.max(0, Math.floor(Number(this.settings.seedValue) || 0));
     }
 
-    _keepInstalled(current, items) {
+    _keepInstalled(current, items, allowSavedWhenEmpty = true) {
         const normalized = normalizeModelName(current);
-        if (normalized && (!items?.length || items.includes(normalized))) return normalized;
+        if (normalized && ((allowSavedWhenEmpty && !items?.length) || items.includes(normalized))) return normalized;
         return '';
     }
 
@@ -210,7 +213,7 @@ export default class EasySettingsPanel {
                     ${this._field('Flux.2 CLIP', 'fl2Clip', this.catalog.clips)}
                     ${this._field('Flux.2 VAE', 'fl2Vae', this.catalog.vaes)}
                     ${this._field('Krea 2 Model', 'krea2Model', this.catalog.krea2Models)}
-                    ${this._field('Krea 2 CLIP', 'krea2Clip', this.catalog.clips)}
+                    ${this._field('Krea 2 CLIP (Qwen3-VL 4B)', 'krea2Clip', this.catalog.krea2Clips)}
                     ${this._field('Krea 2 VAE', 'krea2Vae', this.catalog.vaes)}
                     ${this._field('SeedVR2 DiT Model', 'seedvr2DitModel', this.catalog.seedvr2Models)}
                     ${this._field('SeedVR2 VAE', 'seedvr2VaeModel', this.catalog.seedvr2Vaes)}

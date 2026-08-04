@@ -3,7 +3,7 @@
  * Entry point for EASY mode - beginner-friendly UI
  */
 
-import EasyPanel from './EasyPanel.js?v=20260703_EASY_KREA2_SETTINGS_FIX01';
+import EasyPanel from './EasyPanel.js?v=20260721_KREA2_CLIP4B02';
 import EasyGallery from './EasyGallery.js?v=20260703_EASY_KREA2_SETTINGS_FIX01';
 import EasyShortcutRail from './EasyShortcutRail.js?v=20260703_EASY_KREA2_SETTINGS_FIX01';
 import EasyDrawPanel from './EasyDrawPanel.js?v=20260703_EASY_KREA2_SETTINGS_FIX01';
@@ -241,7 +241,3 @@ export default class EasyMode {
         this.container = null;
     }
 }
-
-
-
-

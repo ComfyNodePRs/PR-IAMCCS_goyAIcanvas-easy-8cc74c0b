@@ -19,7 +19,7 @@ export default class EasyMode {
 
     async _load() {
         try {
-            const module = await import('./EasyModeFull.js?v=20260703_EASY_KREA2_SETTINGS_FIX01');
+            const module = await import('./EasyModeFull.js?v=20260721_KREA2_CLIP4B02');
             if (this.disposed) return;
             const FullMode = module?.default;
             if (typeof FullMode !== 'function') throw new Error('full mode export missing');
@@ -55,5 +55,3 @@ export default class EasyMode {
         this.container = null;
     }
 }
-
-

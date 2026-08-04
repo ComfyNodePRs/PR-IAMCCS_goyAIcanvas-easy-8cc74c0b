@@ -713,6 +713,67 @@
     letter-spacing: 0.04em;
 }
 
+.easy-panel__reference-card {
+    display: grid;
+    gap: 0.65rem;
+}
+
+.easy-panel__reference-preview {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    padding: 0;
+    border: 1px solid rgba(240, 179, 94, 0.3);
+    border-radius: 8px;
+    background: #111318;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.easy-panel__reference-preview:hover,
+.easy-panel__reference-preview:focus-visible {
+    border-color: rgba(240, 179, 94, 0.8);
+    outline: none;
+}
+
+.easy-panel__reference-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #0d0f13;
+}
+
+.easy-panel__reference-empty {
+    display: grid;
+    place-content: center;
+    gap: 0.25rem;
+    height: 100%;
+    background-color: #14161b;
+    background-image:
+        linear-gradient(45deg, rgba(255,255,255,0.035) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(255,255,255,0.035) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(255,255,255,0.035) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(255,255,255,0.035) 75%);
+    background-size: 18px 18px;
+    background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.easy-panel__reference-empty small {
+    color: rgba(230, 230, 230, 0.58);
+    font-size: 0.65rem;
+}
+
+.easy-panel__reference-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.55rem;
+}
+
 .easy-panel__mini-button {
     width: 28px;
     height: 28px;

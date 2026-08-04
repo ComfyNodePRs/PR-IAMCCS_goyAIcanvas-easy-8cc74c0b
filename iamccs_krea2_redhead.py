@@ -149,23 +149,46 @@ def _enhanced_txtfusion_forward(txtfusion, x, mask=None, transformer_options=Non
     return out, debug
 
 
-def iamccs_krea2_redhead_wrapper(executor, x, timesteps, context, attention_mask=None, transformer_options=None, **kwargs):
+def iamccs_krea2_redhead_wrapper(
+    executor,
+    x,
+    timesteps,
+    context,
+    attention_mask=None,
+    ref_latents=None,
+    transformer_options=None,
+    **kwargs,
+):
+    # ComfyUI added ``ref_latents`` to Krea 2 in c960262.  In older
+    # versions the sixth positional argument was ``transformer_options``;
+    # preserve that layout as well so member installations can update the
+    # node independently from ComfyUI.
+    legacy_executor = transformer_options is None and isinstance(ref_latents, dict)
+    if legacy_executor:
+        transformer_options = ref_latents
+        ref_latents = None
     transformer_options = transformer_options or {}
+
+    def call_executor():
+        if legacy_executor:
+            return executor(x, timesteps, context, attention_mask, transformer_options, **kwargs)
+        return executor(x, timesteps, context, attention_mask, ref_latents, transformer_options, **kwargs)
+
     cfg = transformer_options.get(CONFIG_KEY, {})
     if not cfg or not cfg.get("enabled", True):
-        return executor(x, timesteps, context, attention_mask, transformer_options, **kwargs)
+        return call_executor()
     if cfg.get("_active", False):
-        return executor(x, timesteps, context, attention_mask, transformer_options, **kwargs)
+        return call_executor()
 
     dm = executor.class_obj
     if not _is_krea2_dm(dm):
         if cfg.get("debug", False):
             print("[IAMCCS_Krea2-redhead] skipped: model does not match Krea2 text-fusion layout")
-        return executor(x, timesteps, context, attention_mask, transformer_options, **kwargs)
+        return call_executor()
 
     strength = _bounded_float(cfg.get("strength", 1.0), 1.0, 0.0, 2.0)
     if strength == 0.0:
-        return executor(x, timesteps, context, attention_mask, transformer_options, **kwargs)
+        return call_executor()
 
     txtfusion = dm.txtfusion
     if hasattr(txtfusion, ORIGINAL_TXTFUSION_ATTR):
@@ -206,7 +229,7 @@ def iamccs_krea2_redhead_wrapper(executor, x, timesteps, context, attention_mask
     try:
         cfg["_active"] = True
         txtfusion.forward = enhanced_forward
-        return executor(x, timesteps, context, attention_mask, transformer_options, **kwargs)
+        return call_executor()
     finally:
         cfg["_active"] = False
         txtfusion.forward = original_forward
@@ -263,4 +286,3 @@ NODE_CLASS_MAPPINGS = {
 NODE_DISPLAY_NAME_MAPPINGS = {
     "IAMCCS_Krea2-redhead": "IAMCCS_Krea2-redhead",
 }
-

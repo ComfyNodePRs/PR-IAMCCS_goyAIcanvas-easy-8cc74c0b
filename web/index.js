@@ -1,7 +1,7 @@
 console.log("[IAMCCS Easy] Easy standalone extension entry loaded", import.meta.url);
 import { app } from "/scripts/app.js";
 import { debugTrace } from "./utils/DebugTrace.js";
-import { GOYA_BUILD_INFO, getGoyaBuildLabel } from "./app/BuildInfo.js?v=20260703_EASY_KREA2_SETTINGS_FIX01";
+import { GOYA_BUILD_INFO, getGoyaBuildLabel } from "./app/BuildInfo.js?v=20260729_KLEIN_INPAINT01";
 
 let easyNodeUiPromise = null;
 
@@ -359,8 +359,3 @@ app.registerExtension({
         };
     },
 });
-
-
-
-
-
